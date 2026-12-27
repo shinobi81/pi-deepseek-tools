@@ -1,12 +1,13 @@
 /**
  * Bounded retry for the DeepSeek Fetch API.
  *
- * The Fetch API docs: retry HTTP 408, 429 and 5xx after a wait; do not retry other
- * 4xx. Failed requests and timeouts are not billed, so retrying is free — but it is
- * still bounded, and a `retry-after` longer than `maxDelayMs` is reported back to
- * the caller instead of waited out.
+ * The Fetch API docs: retry HTTP 408, 429 and server errors after a wait; do not
+ * retry other 4xx. Failed requests and timeouts are not billed, so retrying is
+ * free — but it is still bounded, abort-aware, and a `retry-after` longer than
+ * `maxDelayMs` is reported back to the caller instead of waited out.
  */
 
+/** Statuses worth another attempt: the documented transient failures. */
 export const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([408, 429, 500, 502, 503, 504]);
 
 export type Sleep = (ms: number) => Promise<void>;
@@ -18,6 +19,7 @@ export type RetryOptions = {
 	baseDelayMs?: number;
 	maxDelayMs?: number;
 	sleep?: Sleep;
+	signal?: AbortSignal;
 };
 
 export async function fetchWithRetry(doFetch: () => Promise<Response>, options: RetryOptions = {}): Promise<Response> {
@@ -25,6 +27,7 @@ export async function fetchWithRetry(doFetch: () => Promise<Response>, options: 
 	const baseDelayMs = options.baseDelayMs ?? 250;
 	const maxDelayMs = options.maxDelayMs ?? 5000;
 	const sleep = options.sleep ?? defaultSleep;
+	const signal = options.signal;
 
 	let attempt = 0;
 	for (;;) {
@@ -33,9 +36,9 @@ export async function fetchWithRetry(doFetch: () => Promise<Response>, options: 
 		try {
 			response = await doFetch();
 		} catch (err) {
-			// Never retry a cancellation or the overall timeout signal.
-			if (attempt >= maxAttempts || isAbort(err)) throw err;
-			await sleep(baseDelayMs * 2 ** (attempt - 1));
+			// Never retry a cancellation or the overall timeout.
+			if (attempt >= maxAttempts || signal?.aborted || isAbort(err)) throw err;
+			await wait(baseDelayMs * 2 ** (attempt - 1), sleep, signal);
 			continue;
 		}
 		if (!RETRYABLE_STATUSES.has(response.status) || attempt >= maxAttempts) return response;
@@ -43,8 +46,32 @@ export async function fetchWithRetry(doFetch: () => Promise<Response>, options: 
 		if (delay === undefined || delay > maxDelayMs) return response;
 		// Release the body before the next attempt so the connection can be reused.
 		await response.body?.cancel().catch(() => {});
-		await sleep(delay);
+		await wait(delay, sleep, signal);
 	}
+}
+
+/** Sleep, but give up immediately if the caller cancels the request meanwhile. */
+async function wait(ms: number, sleep: Sleep, signal: AbortSignal | undefined): Promise<void> {
+	if (!signal) {
+		await sleep(ms);
+		return;
+	}
+	if (signal.aborted) throw abortError(signal);
+	let onAbort: (() => void) | undefined;
+	const cancelled = new Promise<never>((_, reject) => {
+		onAbort = () => reject(abortError(signal));
+		signal.addEventListener("abort", onAbort, { once: true });
+	});
+	try {
+		await Promise.race([sleep(ms), cancelled]);
+	} finally {
+		if (onAbort) signal.removeEventListener("abort", onAbort);
+	}
+}
+
+function abortError(signal: AbortSignal): Error {
+	const reason: unknown = signal.reason;
+	return reason instanceof Error ? reason : new DOMException("The operation was aborted", "AbortError");
 }
 
 function retryDelay(response: Response, attempt: number, baseDelayMs: number): number | undefined {

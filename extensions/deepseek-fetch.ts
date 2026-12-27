@@ -14,8 +14,8 @@
  * credential configured in Pi (e.g. auth.json).
  * Cost: $0.75 per 1000 successful fetches ($0.00075 each); failed fetches,
  * timeouts and empty pages are not billed. QPS limit: 25 (+ per-domain limit).
- * Transient failures (408, 429, 5xx) are retried; the docs say to wait and retry
- * those, and a failed fetch is free.
+ * Transient failures (408, 429, 500, 502, 503, 504) are retried; the docs say to
+ * wait and retry those, and a failed fetch is free.
  */
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
@@ -79,16 +79,18 @@ const deepseekFetchTool = defineTool({
 
 		let res: Response;
 		try {
-			res = await fetchWithRetry(() =>
-				fetch(API_URL, {
-					method: "POST",
-					headers: {
-						Authorization: `Bearer ${apiKey}`,
-						"Content-Type": "application/json",
-					},
-					body: JSON.stringify({ url }),
-					signal: requestSignal,
-				}),
+			res = await fetchWithRetry(
+				() =>
+					fetch(API_URL, {
+						method: "POST",
+						headers: {
+							Authorization: `Bearer ${apiKey}`,
+							"Content-Type": "application/json",
+						},
+						body: JSON.stringify({ url }),
+						signal: requestSignal,
+					}),
+				{ signal: requestSignal },
 			);
 		} catch (err) {
 			const aborted = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
+import { retryAdvice } from "../extensions/lib/api-errors";
 import { formatPages, MAX_OCR_BYTES, ocrInputError } from "../extensions/lib/ocr";
 import { jsonResponse, loadExtension, stubFetch, testCtx, withEnv } from "./helpers";
 
@@ -13,8 +14,9 @@ async function ocrTool() {
 	return tool;
 }
 
-async function tempPng(content = "not really a png"): Promise<string> {
+async function tempPng(t: TestContext, content = "not really a png"): Promise<string> {
 	const dir = await mkdtemp(join(tmpdir(), "deepseek-ocr-test-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
 	const file = join(dir, "scan.png");
 	await writeFile(file, content, "utf8");
 	return file;
@@ -37,9 +39,19 @@ test("ocrInputError enforces the extension allowlist and the size limit", () => 
 	);
 });
 
-test("deepseek_ocr returns page text and reports how many pages were truncated", async () => {
+test("retryAdvice matches the documented statuses", () => {
+	assert.match(retryAdvice("deepseek_fetch", 429), /safe to retry/);
+	assert.match(retryAdvice("deepseek_fetch", 404), /do not retry/);
+	assert.match(retryAdvice("deepseek_fetch", 402), /top up/);
+	assert.match(retryAdvice("deepseek_ocr", 402), /top up/);
+	assert.match(retryAdvice("deepseek_ocr", 429), /too many recognitions/);
+	assert.match(retryAdvice("deepseek_ocr", 503), /safe to retry later/);
+	assert.match(retryAdvice("deepseek_ocr", 504), /still billed/);
+});
+
+test("deepseek_ocr returns page text and reports how many pages were truncated", async (t) => {
 	const restoreEnv = withEnv("DEEPSEEK_API_KEY", "env-key");
-	const file = await tempPng();
+	const file = await tempPng(t);
 	const restoreFetch = stubFetch(async () =>
 		jsonResponse({
 			id: "ocr-123",
@@ -66,9 +78,9 @@ test("deepseek_ocr returns page text and reports how many pages were truncated",
 	}
 });
 
-test("deepseek_ocr rejects a bad input before any upload", async () => {
+test("deepseek_ocr rejects a bad input before any upload", async (t) => {
 	const restoreEnv = withEnv("DEEPSEEK_API_KEY", "env-key");
-	const file = await tempPng();
+	const file = await tempPng(t);
 	let calls = 0;
 	const restoreFetch = stubFetch(async () => {
 		calls += 1;
@@ -88,9 +100,9 @@ test("deepseek_ocr rejects a bad input before any upload", async () => {
 	}
 });
 
-test("deepseek_ocr spills long text next to the input and keeps a short one inline", async () => {
+test("deepseek_ocr spills long text next to the input and keeps a short one inline", async (t) => {
 	const restoreEnv = withEnv("DEEPSEEK_API_KEY", "env-key");
-	const file = await tempPng();
+	const file = await tempPng(t);
 	const page = { index: 0, text: "x".repeat(200), finish_reason: "stop" };
 	const restoreFetch = stubFetch(async () => jsonResponse({ pages: [page] }));
 	try {
@@ -107,20 +119,42 @@ test("deepseek_ocr spills long text next to the input and keeps a short one inli
 	}
 });
 
-test("deepseek_ocr gives status advice and does not retry", async () => {
+test("deepseek_ocr gives status advice and does not retry a transient failure", async (t) => {
 	const restoreEnv = withEnv("DEEPSEEK_API_KEY", "env-key");
-	const file = await tempPng();
+	const file = await tempPng(t);
 	let calls = 0;
+	// 503 is retryable for the Fetch API — the OCR tool must still send exactly one
+	// request, because a recognition that already started is billed.
 	const restoreFetch = stubFetch(async () => {
 		calls += 1;
-		return jsonResponse({ error: { message: "Insufficient Balance" } }, 402);
+		return jsonResponse({ error: { message: "The OCR service is temporarily unavailable" } }, 503);
 	});
 	try {
 		const tool = await ocrTool();
 		const result = await tool.execute("id", { path: file }, undefined, undefined, testCtx);
 		assert.equal(result.isError, true);
 		assert.equal(calls, 1);
-		assert.match(result.content[0]?.text ?? "", /HTTP 402.*top up/i);
+		assert.match(result.content[0]?.text ?? "", /HTTP 503.*safe to retry later/i);
+	} finally {
+		restoreFetch();
+		restoreEnv();
+	}
+});
+
+test("deepseek_ocr warns that a 504 may still be running and billed", async (t) => {
+	const restoreEnv = withEnv("DEEPSEEK_API_KEY", "env-key");
+	const file = await tempPng(t);
+	let calls = 0;
+	const restoreFetch = stubFetch(async () => {
+		calls += 1;
+		return jsonResponse({ error: { message: "OCR did not finish in time", type: "gateway_timeout_error" } }, 504);
+	});
+	try {
+		const tool = await ocrTool();
+		const result = await tool.execute("id", { path: file }, undefined, undefined, testCtx);
+		assert.equal(result.isError, true);
+		assert.equal(calls, 1);
+		assert.match(result.content[0]?.text ?? "", /still billed — check before re-uploading/);
 	} finally {
 		restoreFetch();
 		restoreEnv();

@@ -30,6 +30,12 @@ export function shouldInject(
 	return true;
 }
 
+/** `tool_choice: "none"`, or the Messages API object form `{ type: "none" }`. */
+function isToolChoiceNone(choice: unknown): boolean {
+	if (choice === "none") return true;
+	return typeof choice === "object" && choice !== null && (choice as AnyRecord).type === "none";
+}
+
 /**
  * Return the payload with the server tools appended, or the same payload object
  * untouched when there is nothing to add. Respects `tool_choice: "none"`.
@@ -38,7 +44,7 @@ export function withServerTools(
 	payload: AnyRecord,
 	options: { messagesApi: boolean },
 ): { payload: AnyRecord; added: string[] } {
-	if (payload.tool_choice === "none") return { payload, added: [] };
+	if (isToolChoiceNone(payload.tool_choice)) return { payload, added: [] };
 
 	const existing = Array.isArray(payload.tools) ? (payload.tools as AnyRecord[]) : [];
 	const tools = [...existing];
