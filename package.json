@@ -1,6 +1,6 @@
 {
   "name": "pi-deepseek-tools",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Pi extensions exposing DeepSeek tools: server-side web search / URL reading, the Fetch API and the OCR API.",
   "keywords": [
     "pi-package",

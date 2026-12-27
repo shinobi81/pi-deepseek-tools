@@ -21,10 +21,11 @@
  * The file is uploaded to DeepSeek's servers: do not use it on documents that
  * must stay local.
  *
- * Requires DEEPSEEK_API_KEY.
+ * Requires a DeepSeek credential: DEEPSEEK_API_KEY in the environment or the
+ * credential configured in Pi (e.g. auth.json).
  */
-import { readFile, stat, writeFile } from "node:fs/promises";
-import { basename, resolve } from "node:path";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { basename, dirname, extname, resolve } from "node:path";
 import { StringEnum } from "@earendil-works/pi-ai";
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
@@ -34,6 +35,22 @@ const MAX_BYTES = 100 * 1024 * 1024; // 100 MiB (documented limit)
 const MAX_TIMEOUT_MS = 200_000; // API caps at 180 s; leave a little headroom
 const DEFAULT_MAX_CHARS = 30_000;
 
+const ALLOWED_EXTENSIONS = new Set([
+	".pdf",
+	".doc",
+	".docx",
+	".ppt",
+	".pptx",
+	".png",
+	".jpg",
+	".jpeg",
+	".webp",
+	".gif",
+	".bmp",
+	".tif",
+	".tiff",
+]);
+
 type OcrDetails = {
 	path: string;
 	purpose: string;
@@ -41,6 +58,7 @@ type OcrDetails = {
 	length?: number;
 	truncated?: boolean;
 	outputPath?: string;
+	writeError?: string;
 	status?: number;
 	error?: string;
 };
@@ -56,10 +74,18 @@ type OcrResponse = {
 	error?: { message?: string; type?: string };
 };
 
-function apiKey(): string {
-	const key = process.env.DEEPSEEK_API_KEY?.trim();
-	if (!key) throw new Error("DEEPSEEK_API_KEY is not set (needed for deepseek_ocr)");
-	return key;
+type KeyContext = {
+	modelRegistry?: { getApiKeyForProvider?: (provider: string) => Promise<string | undefined> };
+};
+
+async function resolveApiKey(ctx: KeyContext | undefined): Promise<string> {
+	const envKey = process.env.DEEPSEEK_API_KEY?.trim();
+	if (envKey) return envKey;
+	const stored = (await ctx?.modelRegistry?.getApiKeyForProvider?.("deepseek"))?.trim();
+	if (stored) return stored;
+	throw new Error(
+		"DEEPSEEK_API_KEY is not set and no DeepSeek credential is configured in Pi (needed for deepseek_ocr)",
+	);
 }
 
 function formatPages(pages: OcrPage[]): string {
@@ -84,7 +110,7 @@ const deepseekOcrTool = defineTool({
 		"The file is uploaded to DeepSeek's servers.",
 	promptSnippet: "OCR a local PDF/Office file/image with DeepSeek's OCR API (page by page, optional layout boxes)",
 	promptGuidelines: [
-		"Use deepseek_ocr only when the local OCR pipeline (document_parse) fails or gives poor text, or when you need layout boxes; it uploads the file to DeepSeek and costs $0.225 per 1000 pages.",
+		"Use deepseek_ocr only when the local OCR tooling (e.g. document_parse from pi-docparser, when installed) fails or gives poor text, or when you need layout boxes; it uploads the file to DeepSeek and costs $0.225 per 1000 pages.",
 	],
 	parameters: Type.Object({
 		path: Type.String({ description: "Local file path (absolute, or relative to the working directory)" }),
@@ -95,30 +121,53 @@ const deepseekOcrTool = defineTool({
 		),
 		output: Type.Optional(
 			Type.String({
-				description: "Where to write the full text when it does not fit inline (default: <input path>.ocr.md)",
+				description:
+					"Where to write the full text (written whenever provided; when omitted, written to <input path>.ocr.md only if the text exceeds maxChars)",
 			}),
 		),
 		maxChars: Type.Optional(
 			Type.Number({
-				description: `Maximum characters returned inline before writing the full text to a file (default ${DEFAULT_MAX_CHARS})`,
+				minimum: 0,
+				description: `Maximum characters returned inline before writing the full text to a file (default ${DEFAULT_MAX_CHARS}; 0 = never spill to a file, return everything inline)`,
 			}),
 		),
 	}),
 
-	async execute(_toolCallId, params, signal, onUpdate, ctx): Promise<{ content: { type: "text"; text: string }[]; details: OcrDetails; isError?: boolean }> {
+	async execute(
+		_toolCallId,
+		params,
+		signal,
+		onUpdate,
+		ctx,
+	): Promise<{ content: { type: "text"; text: string }[]; details: OcrDetails; isError?: boolean }> {
 		const purpose = params.purpose ?? "text_recognition";
-		const maxChars = params.maxChars ?? DEFAULT_MAX_CHARS;
+		const maxChars = Math.max(0, params.maxChars ?? DEFAULT_MAX_CHARS);
 		const absolutePath = resolve(ctx.cwd, params.path);
 
-		const info = await stat(absolutePath).catch(() => null);
-		if (!info || !info.isFile()) {
-			throw new Error(`deepseek_ocr: file not found: ${absolutePath}`);
+		let info: Awaited<ReturnType<typeof stat>>;
+		try {
+			info = await stat(absolutePath);
+		} catch (err) {
+			throw new Error(
+				`deepseek_ocr: cannot access ${absolutePath}: ${err instanceof Error ? err.message : String(err)}`,
+			);
+		}
+		if (!info.isFile()) {
+			throw new Error(`deepseek_ocr: not a regular file: ${absolutePath}`);
+		}
+		const extension = extname(absolutePath).toLowerCase();
+		if (!ALLOWED_EXTENSIONS.has(extension)) {
+			throw new Error(
+				`deepseek_ocr: unsupported file type "${extension || "(none)"}" — supported: ${[...ALLOWED_EXTENSIONS].join(", ")}`,
+			);
 		}
 		if (info.size > MAX_BYTES) {
 			throw new Error(
 				`deepseek_ocr: file is ${(info.size / 1048576).toFixed(1)} MiB — the API limit is 100 MiB. Split it into smaller files first.`,
 			);
 		}
+
+		const apiKey = await resolveApiKey(ctx);
 
 		onUpdate?.({
 			content: [
@@ -133,17 +182,31 @@ const deepseekOcrTool = defineTool({
 		const buffer = await readFile(absolutePath);
 		const form = new FormData();
 		form.append("purpose", purpose);
-		form.append("file", new Blob([new Uint8Array(buffer)]), basename(absolutePath));
+		form.append("file", new Blob([buffer]), basename(absolutePath));
 
 		const timeout = AbortSignal.timeout(MAX_TIMEOUT_MS);
 		const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
 
-		const res = await fetch(API_URL, {
-			method: "POST",
-			headers: { Authorization: `Bearer ${apiKey()}` },
-			body: form,
-			signal: requestSignal,
-		});
+		let res: Response;
+		try {
+			res = await fetch(API_URL, {
+				method: "POST",
+				headers: { Authorization: `Bearer ${apiKey}` },
+				body: form,
+				signal: requestSignal,
+			});
+		} catch (err) {
+			const aborted = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+			const message = aborted
+				? `deepseek_ocr timed out after ${MAX_TIMEOUT_MS / 1000} s (API cap is 180 s) or was cancelled. ` +
+					"The recognition may still be running and billed — do not retry blindly."
+				: `deepseek_ocr request failed: ${err instanceof Error ? err.message : String(err)}`;
+			return {
+				isError: true,
+				content: [{ type: "text", text: message }],
+				details: { path: absolutePath, purpose, error: message },
+			};
+		}
 
 		const raw = await res.text();
 		let data: OcrResponse | null = null;
@@ -154,7 +217,9 @@ const deepseekOcrTool = defineTool({
 		}
 
 		if (data?.error || !res.ok) {
-			const message = data?.error?.message ?? (raw.slice(0, 300) || "unknown error");
+			const retryAfter = res.headers.get("retry-after");
+			const base = data?.error?.message ?? (raw.slice(0, 300) || "unknown error");
+			const message = `${base}${retryAfter ? ` (retry-after: ${retryAfter})` : ""}`;
 			return {
 				isError: true,
 				content: [{ type: "text", text: `deepseek_ocr failed (HTTP ${res.status}): ${message}` }],
@@ -175,29 +240,49 @@ const deepseekOcrTool = defineTool({
 		const text = formatPages(pages);
 
 		let outputPath: string | undefined;
-		let inline = text;
-		let truncated = false;
-
-		if (maxChars > 0 && text.length > maxChars) {
-			outputPath = params.output ? resolve(ctx.cwd, params.output) : `${absolutePath}.ocr.md`;
-			await writeFile(outputPath, text, "utf8");
-			inline = text.slice(0, maxChars);
-			truncated = true;
-		} else if (params.output) {
+		if (params.output) {
 			outputPath = resolve(ctx.cwd, params.output);
-			await writeFile(outputPath, text, "utf8");
+		} else if (maxChars > 0 && text.length > maxChars) {
+			outputPath = `${absolutePath}.ocr.md`;
 		}
 
+		if (outputPath === absolutePath) {
+			throw new Error("deepseek_ocr: output path must not be the input file");
+		}
+
+		let writeError: string | undefined;
+		if (outputPath) {
+			try {
+				await mkdir(dirname(outputPath), { recursive: true });
+				await writeFile(outputPath, text, "utf8");
+			} catch (err) {
+				writeError = err instanceof Error ? err.message : String(err);
+			}
+		}
+
+		const truncated = maxChars > 0 && text.length > maxChars;
+		const inline = truncated ? text.slice(0, maxChars) : text;
+
 		const headerParts = [`OCR (${purpose}): ${pageCount} page(s), ${text.length} chars`];
-		if (outputPath) headerParts.push(`full text saved to ${outputPath}`);
+		if (outputPath && !writeError) headerParts.push(`full text saved to ${outputPath}`);
+		if (writeError) headerParts.push(`could not save full text to ${outputPath}: ${writeError}`);
 		const header = `[${headerParts.join(" — ")}]\n\n`;
 		const footer = truncated
-			? `\n\n[truncated: returned ${maxChars} of ${text.length} characters; full text: ${outputPath}]`
+			? `\n\n[truncated: returned ${maxChars} of ${text.length} characters${outputPath && !writeError ? `; full text: ${outputPath}` : ""}]`
 			: "";
 
 		return {
 			content: [{ type: "text", text: `${header}${inline}${footer}` }],
-			details: { path: absolutePath, purpose, pageCount, length: text.length, truncated, outputPath, status: res.status },
+			details: {
+				path: absolutePath,
+				purpose,
+				pageCount,
+				length: text.length,
+				truncated,
+				outputPath,
+				writeError,
+				status: res.status,
+			},
 		};
 	},
 });
