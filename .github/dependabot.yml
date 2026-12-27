@@ -8,6 +8,11 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
+    ignore:
+      # engines.node is >=22.19.0 and CI runs Node 22 and 24: typing against a
+      # newer Node's stdlib would let Node-26-only APIs pass typecheck.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       dependencies:
         patterns: ["*"]
