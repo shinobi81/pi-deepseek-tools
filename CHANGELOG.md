@@ -6,9 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
 ### Added
 
-- `npm test`: 23 offline tests (`node:test` + a stubbed `fetch`) covering the
+- `npm test`: 29 offline tests (`node:test` + a stubbed `fetch`) covering the
   server-tool injection rules, URL validation, retry behaviour, error mapping,
   and the OCR input guards. Wired into `npm run check` and CI.
 - `deepseek_fetch` retries transient failures (408, 429, 500, 502, 503, 504; up to
@@ -72,7 +74,8 @@ Review fixes:
 - `extensions/deepseek-fetch.ts`: `deepseek_fetch` tool (DeepSeek Fetch API → title + Markdown, fallback for `web_fetch`).
 - `extensions/deepseek-ocr.ts`: `deepseek_ocr` tool (DeepSeek OCR API, `text_recognition` / `rich_layout_recognition`, spill full text to file when long).
 
-[Unreleased]: https://github.com/shinobi81/pi-deepseek-tools/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/shinobi81/pi-deepseek-tools/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/shinobi81/pi-deepseek-tools/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/shinobi81/pi-deepseek-tools/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/shinobi81/pi-deepseek-tools/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/shinobi81/pi-deepseek-tools/compare/v0.3.0...v0.4.0
