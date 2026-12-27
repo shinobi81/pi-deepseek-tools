@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.4.1] - 2026-12-27
+
+- Published on npm as `@shinobi81/pi-deepseek-tools` (the unscoped name `pi-deepseek-tools` is taken).
+
 ## [0.4.0] - 2026-12-27
 
 - deepseek-server-web: removed the DEEPSEEK_SERVER_WEB toggle (off/force); the server tools are now always injected for matching DeepSeek requests. DEEPSEEK_SERVER_WEB_DEBUG=1 remains for diagnostics.

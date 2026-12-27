@@ -12,7 +12,13 @@ Requires a DeepSeek credential: `DEEPSEEK_API_KEY` in the environment, or the cr
 
 ## Install
 
-From GitHub (recommended):
+From npm (recommended):
+
+```bash
+pi install npm:@shinobi81/pi-deepseek-tools
+```
+
+From GitHub:
 
 ```bash
 pi install git:github.com/shinobi81/pi-deepseek-tools
@@ -36,7 +42,7 @@ All three extensions are declared in the package manifest (`pi.extensions`), so 
 {
   "packages": [
     {
-      "source": "git:github.com/shinobi81/pi-deepseek-tools",
+      "source": "npm:@shinobi81/pi-deepseek-tools",
       "extensions": [
         "+extensions/deepseek-server-web.ts",
         "+extensions/deepseek-fetch.ts"
