@@ -1,0 +1,44 @@
+{
+  "name": "pi-deepseek-web-tools",
+  "version": "0.1.0",
+  "description": "Pi extensions exposing DeepSeek's web tools: server-side web search / URL reading, the Fetch API and the OCR API.",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "pi",
+    "deepseek",
+    "web-search",
+    "web-fetch",
+    "ocr",
+    "search"
+  ],
+  "license": "MIT",
+  "author": "shinobi81",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shinobi81/pi-deepseek-web-tools.git"
+  },
+  "homepage": "https://github.com/shinobi81/pi-deepseek-web-tools#readme",
+  "bugs": {
+    "url": "https://github.com/shinobi81/pi-deepseek-web-tools/issues"
+  },
+  "type": "module",
+  "files": [
+    "extensions/",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./extensions/deepseek-server-web.ts",
+      "./extensions/deepseek-fetch.ts",
+      "./extensions/deepseek-ocr.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  }
+}
