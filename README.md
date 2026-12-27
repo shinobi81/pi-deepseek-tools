@@ -26,7 +26,7 @@ pi install npm:@shinobi81/pi-deepseek-tools
 From GitHub:
 
 ```bash
-pi install git:github.com/shinobi81/pi-deepseek-tools@v0.4.2
+pi install git:github.com/shinobi81/pi-deepseek-tools@v0.5.1
 ```
 
 From a local clone:

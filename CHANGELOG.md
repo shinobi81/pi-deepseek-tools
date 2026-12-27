@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-27
+
+### Fixed
+
+- README "From GitHub" install line now points at the current release tag
+  instead of `v0.4.2`.
+
 ## [0.5.0] - 2026-12-27
 
 ### Added
@@ -74,7 +81,8 @@ Review fixes:
 - `extensions/deepseek-fetch.ts`: `deepseek_fetch` tool (DeepSeek Fetch API → title + Markdown, fallback for `web_fetch`).
 - `extensions/deepseek-ocr.ts`: `deepseek_ocr` tool (DeepSeek OCR API, `text_recognition` / `rich_layout_recognition`, spill full text to file when long).
 
-[Unreleased]: https://github.com/shinobi81/pi-deepseek-tools/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/shinobi81/pi-deepseek-tools/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/shinobi81/pi-deepseek-tools/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/shinobi81/pi-deepseek-tools/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/shinobi81/pi-deepseek-tools/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/shinobi81/pi-deepseek-tools/compare/v0.4.0...v0.4.1
