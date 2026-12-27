@@ -8,15 +8,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.4.2] - 2026-12-27
 
-Packaging and documentation only; no behaviour change to the tools.
+Packaging, tooling and documentation, plus two small input-handling fixes in `deepseek-ocr`.
 
 - Release hygiene: annotated git tags for every published version, CI on Node 22
   and 24, `npm run check` (format, lint, typecheck, runtime import, pack check)
   and `prepublishOnly`, so a release can no longer ship an unchecked tree.
 - Added `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue and PR
   templates, and Dependabot.
-- `deepseek-ocr`: the `purpose` parameter is now narrowed to the two documented
-  values before upload, and `maxChars` is floored to an integer.
+- `deepseek-ocr`: the `purpose` parameter is narrowed to the two documented values, `maxChars` is floored to an integer, and an `output` path that points at the input file is now rejected _before_ the file is uploaded (it was rejected after the paid OCR call).
 - README: documented two limitations that come from Pi's message handling —
   citations are not surfaced in the transcript, and a page read by
   `deepseek_read_url` is not restored on the following turn.

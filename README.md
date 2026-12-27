@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/shinobi81/pi-deepseek-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/shinobi81/pi-deepseek-tools/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@shinobi81/pi-deepseek-tools)](https://www.npmjs.com/package/@shinobi81/pi-deepseek-tools)
-[![node](https://img.shields.io/node/v/@shinobi81/pi-deepseek-tools)](package.json)
-[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![node](https://img.shields.io/node/v/@shinobi81/pi-deepseek-tools)](https://github.com/shinobi81/pi-deepseek-tools/blob/main/package.json)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/shinobi81/pi-deepseek-tools/blob/main/LICENSE)
 
 Three independent [Pi](https://pi.dev) extensions that expose DeepSeek's APIs as native agent capabilities:
 
@@ -131,11 +131,11 @@ deepseek_ocr { "path": "scan.pdf", "purpose": "text_recognition" }
 - **Citations are not shown.** DeepSeek returns citations beside the answer text (in `annotations` for Chat Completions, `citations` on Messages/Responses blocks), and Pi normalises the reply down to text, thinking and tool calls. The model sees the sources and cites them in prose; Pi's transcript shows no clickable links. This is a Pi limitation, not something this package can fix from an extension.
 - **A page read by `deepseek_read_url` does not survive into the next turn.** DeepSeek restores it from a `signature` carried in the previous reply, which Pi drops when it rebuilds the history. A follow-up question about that page asks DeepSeek to read it again (only URLs in the last user message are considered).
 - **Server web tools are documented for conversations.** DeepSeek's docs recommend the Search and Fetch APIs for agents; `deepseek-server-web` injects the conversational tools anyway. It works, but the docs' agent guidance is not what you get.
-- **`deepseek_ocr` uploads your file.** The result is written to `<input>.ocr.md` unless `output` says otherwise; use local OCR tooling for documents that must stay on your machine.
+- **`deepseek_ocr` uploads your file.** The result is written to `<input>.ocr.md` only when it exceeds `maxChars` (or to `output` when you name one); use local OCR tooling for documents that must stay on your machine.
 
 ## Contributing
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the checks CI runs, and the conventions this package follows. [SECURITY.md](SECURITY.md) covers private reporting and what the extensions do with your credentials and files. [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) applies to participation.
+Issues and pull requests are welcome. See [CONTRIBUTING.md](https://github.com/shinobi81/pi-deepseek-tools/blob/main/CONTRIBUTING.md) for setup, the checks CI runs, and the conventions this package follows. [SECURITY.md](https://github.com/shinobi81/pi-deepseek-tools/blob/main/SECURITY.md) covers private reporting and what the extensions do with your credentials and files. [CODE_OF_CONDUCT.md](https://github.com/shinobi81/pi-deepseek-tools/blob/main/CODE_OF_CONDUCT.md) applies to participation.
 
 ## Development
 
