@@ -1,0 +1,12 @@
+---
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: https://github.com/shinobi81/pi-deepseek-tools/security/advisories/new
+    about: Report a vulnerability privately instead of opening an issue.
+  - name: Pi documentation
+    url: https://pi.dev/docs
+    about: Extension, package and tool conventions come from Pi itself.
+  - name: DeepSeek API documentation
+    url: https://api-docs.deepseek.com
+    about: Billing, limits and behaviour of the APIs these tools call.

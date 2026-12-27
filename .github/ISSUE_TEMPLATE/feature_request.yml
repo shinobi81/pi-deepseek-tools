@@ -1,0 +1,34 @@
+---
+name: Feature request
+description: Suggest a capability or a change in behaviour
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description:
+        The task or workflow, not the implementation you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like to see
+      description:
+        The behaviour you expect, and what the model or the user would see.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you tried instead
+      description: Other tools or packages, and why they did not cover it.
+  - type: dropdown
+    id: cost
+    attributes:
+      label: Does this add a paid API call?
+      options:
+        - "No"
+        - "Yes — one more endpoint or request per use"
+        - "Not sure"
+    validations:
+      required: true
