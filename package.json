@@ -46,7 +46,7 @@
 	"devDependencies": {
 		"@earendil-works/pi-ai": "1.12.0",
 		"@earendil-works/pi-coding-agent": "1.12.0",
-		"@types/node": "^22.20.8",
+		"@types/node": "^26.6.12",
 		"oxfmt": "^0.84.0",
 		"oxlint": "^1.99.0",
 		"tsx": "^4.23.16",
