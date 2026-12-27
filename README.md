@@ -1,5 +1,10 @@
 # pi-deepseek-tools
 
+[![CI](https://github.com/shinobi81/pi-deepseek-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/shinobi81/pi-deepseek-tools/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@shinobi81/pi-deepseek-tools)](https://www.npmjs.com/package/@shinobi81/pi-deepseek-tools)
+[![node](https://img.shields.io/node/v/@shinobi81/pi-deepseek-tools)](package.json)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Three independent [Pi](https://pi.dev) extensions that expose DeepSeek's APIs as native agent capabilities:
 
 | Extension                           | What it does                                                                                                                                                                                                                                         | How it's billed                                                                                                    |
@@ -21,7 +26,7 @@ pi install npm:@shinobi81/pi-deepseek-tools
 From GitHub:
 
 ```bash
-pi install git:github.com/shinobi81/pi-deepseek-tools
+pi install git:github.com/shinobi81/pi-deepseek-tools@v0.4.2
 ```
 
 From a local clone:
@@ -120,6 +125,26 @@ deepseek_ocr { "path": "scan.pdf", "purpose": "text_recognition" }
 - `deepseek_web_search` / `deepseek_read_url` are documented for `deepseek-flash`. Other models may ignore or reject them; this extension only injects them for DeepSeek provider / `*.deepseek.com` baseUrl and models whose id does not contain `pro`.
 - `web_fetch` and `document_parse` are not built-in Pi tools: they come from other packages (rpiv-web-tools, pi-docparser); the hints in the tool descriptions stay valid when those packages are installed.
 - Prices and limits are from the DeepSeek docs as of December 2026; check the links above for changes.
+
+## Limitations
+
+- **Citations are not shown.** DeepSeek returns citations beside the answer text (in `annotations` for Chat Completions, `citations` on Messages/Responses blocks), and Pi normalises the reply down to text, thinking and tool calls. The model sees the sources and cites them in prose; Pi's transcript shows no clickable links. This is a Pi limitation, not something this package can fix from an extension.
+- **A page read by `deepseek_read_url` does not survive into the next turn.** DeepSeek restores it from a `signature` carried in the previous reply, which Pi drops when it rebuilds the history. A follow-up question about that page asks DeepSeek to read it again (only URLs in the last user message are considered).
+- **Server web tools are documented for conversations.** DeepSeek's docs recommend the Search and Fetch APIs for agents; `deepseek-server-web` injects the conversational tools anyway. It works, but the docs' agent guidance is not what you get.
+- **`deepseek_ocr` uploads your file.** The result is written to `<input>.ocr.md` unless `output` says otherwise; use local OCR tooling for documents that must stay on your machine.
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the checks CI runs, and the conventions this package follows. [SECURITY.md](SECURITY.md) covers private reporting and what the extensions do with your credentials and files. [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) applies to participation.
+
+## Development
+
+```bash
+npm ci
+npm run check   # format:check → lint → typecheck → check:runtime → pack:dry
+```
+
+`npm run check` also runs on `publish` via `prepublishOnly`, so a release cannot ship a state that fails typecheck or packs the wrong files. `pi -e ./extensions/deepseek-fetch.ts` loads a single extension from the working tree for manual testing.
 
 ## License
 

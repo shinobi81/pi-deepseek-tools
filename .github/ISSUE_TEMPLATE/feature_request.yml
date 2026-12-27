@@ -7,16 +7,14 @@ body:
     id: problem
     attributes:
       label: What are you trying to do
-      description:
-        The task or workflow, not the implementation you have in mind.
+      description: The task or workflow, not your idea of the fix.
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
       label: What you would like to see
-      description:
-        The behaviour you expect, and what the model or the user would see.
+      description: What should happen, for the model and the user.
   - type: textarea
     id: alternatives
     attributes:

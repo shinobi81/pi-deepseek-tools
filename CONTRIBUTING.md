@@ -19,13 +19,13 @@ npm run check
 
 `npm run check` runs, in order:
 
-| Script              | What it does                                                    |
-| ------------------- | --------------------------------------------------------------- |
-| `format:check`      | `oxfmt --check .`                                               |
-| `lint`              | `oxlint .`                                                      |
-| `typecheck`         | `tsc -p tsconfig.json` (strict, `noEmit`)                       |
-| `check:runtime`     | imports each extension and asserts it default-exports a function |
-| `pack:dry`          | `npm pack --dry-run` — confirms the tarball holds only what ships |
+| Script          | What it does                                                      |
+| --------------- | ----------------------------------------------------------------- |
+| `format:check`  | `oxfmt --check .`                                                 |
+| `lint`          | `oxlint .`                                                        |
+| `typecheck`     | `tsc -p tsconfig.json` (strict, `noEmit`)                         |
+| `check:runtime` | imports each extension and asserts it default-exports a function  |
+| `pack:dry`      | `npm pack --dry-run` — confirms the tarball holds only what ships |
 
 Fix formatting with `npm run format`, autofixable lint findings with
 `npm run lint:fix`.
