@@ -2,11 +2,11 @@
 
 Three independent [Pi](https://pi.dev) extensions that expose DeepSeek's APIs as native agent capabilities:
 
-| Extension | What it does | How it's billed |
-|---|---|---|
+| Extension                           | What it does                                                                                                                                                                                                                                         | How it's billed                                                                                                    |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `extensions/deepseek-server-web.ts` | Adds DeepSeek's **server-side** web tools (`deepseek_web_search`, `deepseek_read_url`) to every DeepSeek request: the model decides when to search / read links, and answers with citations. Runs on DeepSeek's servers — no client-side tool calls. | **Only model tokens** (search/fetch operations are not billed, but results count as input tokens on that request). |
-| `extensions/deepseek-fetch.ts` | New tool `deepseek_fetch`: fetch a URL server-side and return **title + Markdown** (fallback when a local fetch tool fails). | `$0.75 / 1000` successful fetches (`$0.00075` each); failures, timeouts and empty pages are free. |
-| `extensions/deepseek-ocr.ts` | New tool `deepseek_ocr`: OCR for local PDF, DOC/DOCX, PPT/PPTX and images, page by page; optional layout boxes with coordinates (`rich_layout_recognition`). | `$0.225 / 1000` pages (`$0.000225`/page), only on success. |
+| `extensions/deepseek-fetch.ts`      | New tool `deepseek_fetch`: fetch a URL server-side and return **title + Markdown** (fallback when a local fetch tool fails).                                                                                                                         | `$0.75 / 1000` successful fetches (`$0.00075` each); failures, timeouts and empty pages are free.                  |
+| `extensions/deepseek-ocr.ts`        | New tool `deepseek_ocr`: OCR for local PDF, DOC/DOCX, PPT/PPTX and images, page by page; optional layout boxes with coordinates (`rich_layout_recognition`).                                                                                         | `$0.225 / 1000` pages (`$0.000225`/page), only on success.                                                         |
 
 Requires a DeepSeek credential: `DEEPSEEK_API_KEY` in the environment, or the credential configured in Pi (e.g. via `/login`, stored in `auth.json`).
 
@@ -65,7 +65,7 @@ No configuration needed: on every DeepSeek request, the extension appends to the
 
 These are DeepSeek's **server tools** (see [Web Tools](https://api-docs.deepseek.com/guides/web_tools/)):
 
-- `deepseek_web_search` — web search; with thinking enabled it becomes *deep thinking search* (several search / open-page / find-in-page steps, up to ~20 tool calls, then an answer with citations);
+- `deepseek_web_search` — web search; with thinking enabled it becomes _deep thinking search_ (several search / open-page / find-in-page steps, up to ~20 tool calls, then an answer with citations);
 - `deepseek_read_url` — reads the URLs found in the user's last message.
 
 They work on Chat Completions, Responses and Messages APIs with the `deepseek-flash` model (the `*pro` models are skipped by this extension; the Messages `{type, name}` shape is used for `anthropic-messages` custom providers). The client never executes them; the response carries the search result blocks and citations, and `usage.server_tool_use` reports `tool_search` / `tool_fetch`.

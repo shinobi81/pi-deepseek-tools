@@ -63,6 +63,8 @@ type OcrDetails = {
 	error?: string;
 };
 
+type OcrPurpose = "text_recognition" | "rich_layout_recognition";
+
 type OcrPage = { index: number; text?: string; finish_reason?: string };
 
 type OcrResponse = {
@@ -140,8 +142,11 @@ const deepseekOcrTool = defineTool({
 		onUpdate,
 		ctx,
 	): Promise<{ content: { type: "text"; text: string }[]; details: OcrDetails; isError?: boolean }> {
-		const purpose = params.purpose ?? "text_recognition";
-		const maxChars = Math.max(0, params.maxChars ?? DEFAULT_MAX_CHARS);
+		// StringEnum's static type resolves to `{}` through defineTool, so narrow it here:
+		// an unknown purpose would otherwise be forwarded to the API and fail with a 400.
+		const purpose: OcrPurpose =
+			params.purpose === "rich_layout_recognition" ? "rich_layout_recognition" : "text_recognition";
+		const maxChars = Math.floor(Math.max(0, params.maxChars ?? DEFAULT_MAX_CHARS));
 		const absolutePath = resolve(ctx.cwd, params.path);
 
 		let info: Awaited<ReturnType<typeof stat>>;

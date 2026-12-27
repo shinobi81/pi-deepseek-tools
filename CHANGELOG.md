@@ -11,6 +11,7 @@
 ## [0.3.0] - 2026-12-27
 
 Review fixes:
+
 - deepseek-ocr: safe full-text write (mkdir -p, error no longer discards the paid OCR result; inline result preserved with `details.writeError`), file extension allowlist before upload, clearer stat errors, `output` cannot overwrite the input file, timeout message notes the recognition may still be billed, `maxChars: 0` documented, `new Blob([buffer])` without extra copy.
 - deepseek-fetch: 60 s request timeout, `error` field handled on HTTP 200, normalized URL sent, `retry-after` in error messages, `maxChars` minimum 0.
 - both tools: DeepSeek credential also resolved from Pi (`ctx.modelRegistry.getApiKeyForProvider("deepseek")`) when `DEEPSEEK_API_KEY` is not in the environment.
