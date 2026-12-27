@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.0] - 2026-12-27
+
+- Renamed package/repo from pi-deepseek-web-tools to pi-deepseek-tools: OCR is not a web tool, the old name was misleading.
+
 ## [0.1.0] - 2026-12-27
 
 - Initial release.

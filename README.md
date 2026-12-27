@@ -1,4 +1,4 @@
-# pi-deepseek-web-tools
+# pi-deepseek-tools
 
 Three independent [Pi](https://pi.dev) extensions that expose DeepSeek's web APIs as native agent capabilities:
 
@@ -15,13 +15,13 @@ Requires `DEEPSEEK_API_KEY` in the environment (or in Pi's configured credential
 From GitHub (recommended):
 
 ```bash
-pi install git:github.com/shinobi81/pi-deepseek-web-tools
+pi install git:github.com/shinobi81/pi-deepseek-tools
 ```
 
 From a local clone:
 
 ```bash
-pi install ./pi-deepseek-web-tools
+pi install ./pi-deepseek-tools
 ```
 
 Try without installing:
@@ -36,7 +36,7 @@ All three extensions are declared in the package manifest (`pi.extensions`), so 
 {
   "packages": [
     {
-      "source": "git:github.com/shinobi81/pi-deepseek-web-tools",
+      "source": "git:github.com/shinobi81/pi-deepseek-tools",
       "extensions": [
         "+extensions/deepseek-server-web.ts",
         "+extensions/deepseek-fetch.ts"
