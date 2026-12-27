@@ -142,8 +142,8 @@ const deepseekOcrTool = defineTool({
 		onUpdate,
 		ctx,
 	): Promise<{ content: { type: "text"; text: string }[]; details: OcrDetails; isError?: boolean }> {
-		// StringEnum's static type resolves to `{}` through defineTool, so narrow it here:
-		// an unknown purpose would otherwise be forwarded to the API and fail with a 400.
+		// Pi's schema validation rejects unknown values before execute() runs, so this is
+		// type narrowing for StringEnum's `{}` static type rather than a runtime guard.
 		const purpose: OcrPurpose =
 			params.purpose === "rich_layout_recognition" ? "rich_layout_recognition" : "text_recognition";
 		const maxChars = Math.floor(Math.max(0, params.maxChars ?? DEFAULT_MAX_CHARS));
@@ -170,6 +170,16 @@ const deepseekOcrTool = defineTool({
 			throw new Error(
 				`deepseek_ocr: file is ${(info.size / 1048576).toFixed(1)} MiB — the API limit is 100 MiB. Split it into smaller files first.`,
 			);
+		}
+
+		// Validate the caller's output path before uploading: the recognition is billed
+		// and takes seconds to minutes, so a request that cannot be saved must not start.
+		let requestedOutput: string | undefined;
+		if (params.output) {
+			requestedOutput = resolve(ctx.cwd, params.output);
+			if (requestedOutput === absolutePath) {
+				throw new Error("deepseek_ocr: output path must not be the input file");
+			}
 		}
 
 		const apiKey = await resolveApiKey(ctx);
@@ -244,15 +254,9 @@ const deepseekOcrTool = defineTool({
 		const pageCount = data?.page_count ?? pages.length;
 		const text = formatPages(pages);
 
-		let outputPath: string | undefined;
-		if (params.output) {
-			outputPath = resolve(ctx.cwd, params.output);
-		} else if (maxChars > 0 && text.length > maxChars) {
+		let outputPath: string | undefined = requestedOutput;
+		if (!outputPath && maxChars > 0 && text.length > maxChars) {
 			outputPath = `${absolutePath}.ocr.md`;
-		}
-
-		if (outputPath === absolutePath) {
-			throw new Error("deepseek_ocr: output path must not be the input file");
 		}
 
 		let writeError: string | undefined;
