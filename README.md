@@ -96,8 +96,9 @@ deepseek_fetch { "url": "https://example.com/", "maxChars": 40000 }
 - returns `# <title>` + the page content as Markdown;
 - `maxChars` (default 40000, `0` = no limit) truncates the text returned to the model;
 - request timeout: 60 s (a timeout or cancellation is reported as a tool error);
+- transient failures (HTTP 408, 429 and 5xx — the statuses the Fetch API docs say to retry, and which are not billed) are retried up to 3 times with backoff, honouring `retry-after`; a `retry-after` longer than 5 s is reported back instead of waited out;
 - use it as a **fallback** when a local fetch tool (e.g. `web_fetch` from rpiv-web-tools, when installed) fails or returns empty/broken content (anti-bot, JS-heavy, blocked pages: the fetch happens from DeepSeek's servers);
-- URL validation: http/https only, no credentials, max 8192 characters; errors report the HTTP status and `retry-after` when present;
+- URL validation: http/https only, no credentials, max 8192 characters; errors report the HTTP status, `retry-after` when present, and a one-line next step ("safe to retry" vs "do not retry");
 - [Fetch API docs](https://api-docs.deepseek.com/guides/fetch/): `$0.75 / 1000` successful requests, 25 QPS (+ a per-domain limit).
 
 ## 3. `deepseek-ocr.ts` — `deepseek_ocr` tool
@@ -112,9 +113,10 @@ deepseek_ocr { "path": "scan.pdf", "purpose": "text_recognition" }
   - `rich_layout_recognition` — adds layout labels and boxes with normalized coordinates (0–1000): `<|ref|>title<|/ref|><|box|>[[x1,y1,x2,y2]]<|/box|>`;
 - **limits**: 100 MiB, 1000 pages, 180 s per request, 15 concurrent recognitions per account; larger files must be split first (rejected with an error before upload);
 - **file allowlist**: only the documented extensions are accepted (`.pdf .doc .docx .ppt .pptx .png .jpg .jpeg .webp .gif .bmp .tif .tiff`) — anything else is rejected before reading/uploading the file;
+- the header reports how many pages hit the model's output limit (`finish_reason=length`) so the model can decide to split the file;
 - long results: the text is returned inline up to `maxChars` (default 30000; `0` = never spill to a file, return everything inline). When `output` is provided the full text is always written there (parent directories are created); otherwise, above `maxChars`, it is written to `<input path>.ocr.md` and the model gets a preview + path. If the write fails, the inline result is still returned with a warning (`details.writeError`);
 - `output` must not point to the input file;
-- client timeout 200 s (API cap 180 s): on timeout/cancel the tool warns that the recognition may still be running and billed — do not retry blindly; errors report the HTTP status and `retry-after` when present;
+- client timeout 200 s (API cap 180 s): on timeout/cancel the tool warns that the recognition may still be running and billed — do not retry blindly; it never retries by itself (a recognition that already started is billed); errors report the HTTP status, `retry-after` when present, and a one-line next step;
 - [OCR API docs](https://api-docs.deepseek.com/guides/ocr/): `$0.225 / 1000` pages, billed only on success; a disconnect does not cancel a recognition once the file was received.
 
 ⚠️ The file is uploaded to DeepSeek's servers. Use the local `document_parse`/OCR tooling (e.g. pi-docparser, when installed) for documents that must stay on your machine.
@@ -141,7 +143,7 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](https://github.com/s
 
 ```bash
 npm ci
-npm run check   # format:check → lint → typecheck → check:runtime → pack:dry
+npm run check   # format:check → lint → typecheck → test → check:runtime → pack:dry
 ```
 
 `npm run check` also runs on `publish` via `prepublishOnly`, so a release cannot ship a state that fails typecheck or packs the wrong files. `pi -e ./extensions/deepseek-fetch.ts` loads a single extension from the working tree for manual testing.

@@ -24,6 +24,7 @@ npm run check
 | `format:check`  | `oxfmt --check .`                                                 |
 | `lint`          | `oxlint .`                                                        |
 | `typecheck`     | `tsc -p tsconfig.json` (strict, `noEmit`)                         |
+| `test`          | `node --import tsx --test tests/*.test.ts` — offline, no API key  |
 | `check:runtime` | imports each extension and asserts it default-exports a function  |
 | `pack:dry`      | `npm pack --dry-run` — confirms the tarball holds only what ships |
 
@@ -70,6 +71,18 @@ bill as input tokens). Test the happy path with something small.
   HTTP status and `retry-after` when present, so the model can tell a
   retryable failure from a permanent one. Throwing is fine for argument
   validation.
+
+## Tests
+
+`tests/` uses `node:test` with a stubbed `fetch`: nothing reaches the
+network, no API key is needed, and the suite runs in CI. Tests load an
+extension through `tests/helpers.ts` (`loadExtension`), which registers the
+tool or handler against a fake Pi API, so behaviour is asserted through the
+tool's `execute` — the same path the model takes. Logic that would be awkward
+to reach that way belongs in `extensions/lib/`, which is imported directly.
+
+Add a test for anything with a branch: a status that should be retried, a
+status that must not be, an input that must be rejected before an upload.
 
 ## Commits and changelog
 
