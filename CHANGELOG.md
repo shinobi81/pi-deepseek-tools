@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.4.0] - 2026-12-27
+
+- deepseek-server-web: removed the DEEPSEEK_SERVER_WEB toggle (off/force); the server tools are now always injected for matching DeepSeek requests. DEEPSEEK_SERVER_WEB_DEBUG=1 remains for diagnostics.
+
 ## [0.3.0] - 2026-12-27
 
 Review fixes:

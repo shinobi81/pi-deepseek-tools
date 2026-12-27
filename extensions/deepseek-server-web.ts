@@ -13,22 +13,17 @@
  * Documented for the `deepseek-flash` model; available on Chat Completions,
  * Responses and Messages (Anthropic-compatible) APIs. Models whose id contains
  * "pro" are skipped, as are providers other than DeepSeek / any provider whose
- * baseUrl host is not *.deepseek.com — unless `DEEPSEEK_SERVER_WEB=force`.
+ * baseUrl host is not *.deepseek.com.
  *
- * Environment variables:
- *   DEEPSEEK_SERVER_WEB=0|false|off|no   disable the injection
- *   DEEPSEEK_SERVER_WEB=force            inject regardless of provider / model id
- *   DEEPSEEK_SERVER_WEB_DEBUG=1          log a line to stderr for each injection
+ * There is no toggle: the injection is always active for matching requests.
+ * Disable it by removing this extension from the package (or not installing
+ * it). DEEPSEEK_SERVER_WEB_DEBUG=1 logs one line to stderr per injection.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 type AnyRecord = Record<string, unknown>;
 
 const SERVER_TOOL_TYPES = ["deepseek_web_search", "deepseek_read_url"] as const;
-
-function envValue(): string {
-	return (process.env.DEEPSEEK_SERVER_WEB ?? "1").trim().toLowerCase();
-}
 
 function debugEnabled(): boolean {
 	const raw = (process.env.DEEPSEEK_SERVER_WEB_DEBUG ?? "").trim().toLowerCase();
@@ -45,11 +40,8 @@ function isDeepSeekBaseUrl(baseUrl: string | undefined): boolean {
 }
 
 function shouldInject(provider: string | undefined, modelId: string | undefined, baseUrl: string | undefined): boolean {
-	const mode = envValue();
-	if (mode === "0" || mode === "false" || mode === "off" || mode === "no") return false;
-	if (mode === "force") return true;
 	if (provider !== "deepseek" && !isDeepSeekBaseUrl(baseUrl)) return false;
-	// The docs target deepseek-flash; skip *-pro models just in case.
+	// The docs target deepseek-flash; skip *-pro models.
 	if (modelId && /pro/i.test(modelId)) return false;
 	return true;
 }

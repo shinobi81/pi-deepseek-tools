@@ -66,11 +66,9 @@ They work on Chat Completions, Responses and Messages APIs with the `deepseek-fl
 
 The tools are injected when the active model has `provider: "deepseek"` or a `baseUrl` whose host is `*.deepseek.com`.
 
-Environment variables:
+The injection is always on — there is no toggle. To stop it, remove this extension from the package (or don't install it). For troubleshooting:
 
 ```bash
-DEEPSEEK_SERVER_WEB=0          # disable (also: false | off | no)
-DEEPSEEK_SERVER_WEB=force      # inject regardless of provider / model id
 DEEPSEEK_SERVER_WEB_DEBUG=1    # log one line to stderr per injection
 ```
 
@@ -113,7 +111,7 @@ deepseek_ocr { "path": "scan.pdf", "purpose": "text_recognition" }
 ## Notes
 
 - Extensions run inside Pi with your user permissions; review the source before installing from anywhere.
-- `deepseek_web_search` / `deepseek_read_url` are documented for `deepseek-flash`. Other models may ignore or reject them; this extension only injects them for DeepSeek provider / `*.deepseek.com` baseUrl and models whose id does not contain `pro` (override with `DEEPSEEK_SERVER_WEB=force`).
+- `deepseek_web_search` / `deepseek_read_url` are documented for `deepseek-flash`. Other models may ignore or reject them; this extension only injects them for DeepSeek provider / `*.deepseek.com` baseUrl and models whose id does not contain `pro`.
 - `web_fetch` and `document_parse` are not built-in Pi tools: they come from other packages (rpiv-web-tools, pi-docparser); the hints in the tool descriptions stay valid when those packages are installed.
 - Prices and limits are from the DeepSeek docs as of December 2026; check the links above for changes.
 
