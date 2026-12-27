@@ -96,7 +96,7 @@ deepseek_fetch { "url": "https://example.com/", "maxChars": 40000 }
 - returns `# <title>` + the page content as Markdown;
 - `maxChars` (default 40000, `0` = no limit) truncates the text returned to the model;
 - request timeout: 60 s (a timeout or cancellation is reported as a tool error);
-- transient failures (HTTP 408, 429 and 5xx — the statuses the Fetch API docs say to retry, and which are not billed) are retried up to 3 times with backoff, honouring `retry-after`; a `retry-after` longer than 5 s is reported back instead of waited out;
+- transient failures (HTTP 408, 429, 500, 502, 503, 504 — the statuses the Fetch API docs say to retry, and which are not billed) are retried up to 3 attempts (2 retries) with backoff, honouring `retry-after` and stopping if the request is cancelled; a `retry-after` longer than 5 s is reported back instead of waited out;
 - use it as a **fallback** when a local fetch tool (e.g. `web_fetch` from rpiv-web-tools, when installed) fails or returns empty/broken content (anti-bot, JS-heavy, blocked pages: the fetch happens from DeepSeek's servers);
 - URL validation: http/https only, no credentials, max 8192 characters; errors report the HTTP status, `retry-after` when present, and a one-line next step ("safe to retry" vs "do not retry");
 - [Fetch API docs](https://api-docs.deepseek.com/guides/fetch/): `$0.75 / 1000` successful requests, 25 QPS (+ a per-domain limit).
@@ -124,7 +124,7 @@ deepseek_ocr { "path": "scan.pdf", "purpose": "text_recognition" }
 ## Notes
 
 - Extensions run inside Pi with your user permissions; review the source before installing from anywhere.
-- `deepseek_web_search` / `deepseek_read_url` are documented for `deepseek-flash`. Other models may ignore or reject them; this extension only injects them for DeepSeek provider / `*.deepseek.com` baseUrl and models whose id does not contain `pro`.
+- `deepseek_web_search` / `deepseek_read_url` are documented for `deepseek-flash`. Other models may ignore or reject them; this extension only injects them for DeepSeek provider / `*.deepseek.com` baseUrl and skips models whose id has `pro` as a `-`, `_` or `.` delimited token (`deepseek-v4-pro`, `deepseek-pro`).
 - `web_fetch` and `document_parse` are not built-in Pi tools: they come from other packages (rpiv-web-tools, pi-docparser); the hints in the tool descriptions stay valid when those packages are installed.
 - Prices and limits are from the DeepSeek docs as of December 2026; check the links above for changes.
 

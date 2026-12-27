@@ -25,6 +25,9 @@ test("shouldInject skips pro models but not ids that merely contain 'pro'", () =
 	assert.equal(shouldInject("deepseek", "deepseek-flash", undefined), true);
 	assert.equal(shouldInject("deepseek", "deepseek-flash-preview", undefined), true);
 	assert.equal(shouldInject("deepseek", "deepseek-coder-prod", undefined), true);
+	// "pro" inside a word is not a pro model
+	assert.equal(shouldInject("deepseek", "deepseekpro", undefined), true);
+	assert.equal(shouldInject("deepseek", "deepseek-v4pro", undefined), true);
 });
 
 test("withServerTools appends the chat-completions shape once", () => {
@@ -40,6 +43,13 @@ test("withServerTools appends the chat-completions shape once", () => {
 	const again = withServerTools(first.payload, { messagesApi: false });
 	assert.deepEqual(again.added, []);
 	assert.equal(again.payload, first.payload);
+});
+
+test("withServerTools respects tool_choice none in both API shapes", () => {
+	const chat = { tools: [], tool_choice: "none" };
+	assert.equal(withServerTools(chat, { messagesApi: false }).payload, chat);
+	const messages = { tools: [], tool_choice: { type: "none" } };
+	assert.equal(withServerTools(messages, { messagesApi: true }).payload, messages);
 });
 
 test("withServerTools uses the Messages API shape and creates a missing tools array", () => {

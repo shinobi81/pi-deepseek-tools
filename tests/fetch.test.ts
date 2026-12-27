@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assertHttpUrl } from "../extensions/lib/http-url";
-import { fetchWithRetry, RETRYABLE_STATUSES } from "../extensions/lib/retry";
+import { fetchWithRetry } from "../extensions/lib/retry";
 import { jsonResponse, loadExtension, stubFetch, testCtx, textResponse, withEnv } from "./helpers";
 
 async function fetchTool() {
@@ -62,7 +62,92 @@ test("fetchWithRetry gives up on non-retryable statuses and after maxAttempts", 
 	);
 	assert.equal(busy.status, 503);
 	assert.equal(calls, 3);
-	assert.equal(RETRYABLE_STATUSES.has(429), true);
+});
+
+test("fetchWithRetry retries exactly the documented transient statuses", async () => {
+	for (const status of [408, 429, 500, 502, 503, 504]) {
+		let calls = 0;
+		const res = await fetchWithRetry(
+			async () => {
+				calls += 1;
+				return calls === 1 ? textResponse("busy", status) : textResponse("ok", 200);
+			},
+			{ sleep: async () => {} },
+		);
+		assert.equal(res.status, 200, `HTTP ${status} is retryable`);
+		assert.equal(calls, 2);
+	}
+	for (const status of [400, 401, 402, 403, 404, 413, 501]) {
+		let calls = 0;
+		const res = await fetchWithRetry(
+			async () => {
+				calls += 1;
+				return textResponse("no", status);
+			},
+			{ sleep: async () => {} },
+		);
+		assert.equal(res.status, status, `HTTP ${status} is not retryable`);
+		assert.equal(calls, 1);
+	}
+});
+
+test("fetchWithRetry retries a thrown network error but never a cancellation", async () => {
+	let calls = 0;
+	await assert.rejects(
+		fetchWithRetry(
+			async () => {
+				calls += 1;
+				throw new TypeError("network down");
+			},
+			{ sleep: async () => {} },
+		),
+		/network down/,
+	);
+	assert.equal(calls, 3, "a network error is retried up to maxAttempts");
+
+	calls = 0;
+	const aborted = Object.assign(new Error("cancelled"), { name: "AbortError" });
+	await assert.rejects(
+		fetchWithRetry(
+			async () => {
+				calls += 1;
+				throw aborted;
+			},
+			{ sleep: async () => {} },
+		),
+		/cancelled/,
+	);
+	assert.equal(calls, 1, "a cancellation is not retried");
+
+	calls = 0;
+	const controller = new AbortController();
+	controller.abort(new Error("user cancelled"));
+	await assert.rejects(
+		fetchWithRetry(
+			async () => {
+				calls += 1;
+				throw new TypeError("boom");
+			},
+			{ sleep: async () => {}, signal: controller.signal },
+		),
+		/boom/,
+	);
+	assert.equal(calls, 1, "an aborted signal stops the retry loop even with a non-abort error");
+});
+
+test("fetchWithRetry stops waiting as soon as the signal aborts", async () => {
+	const controller = new AbortController();
+	const slowSleep = () => {
+		controller.abort(new Error("too slow"));
+		return new Promise<void>(() => {});
+	};
+	const raced = Promise.race([
+		fetchWithRetry(async () => textResponse("busy", 503), { sleep: slowSleep, signal: controller.signal }),
+		new Promise<never>((_, reject) =>
+			setTimeout(() => reject(new Error("test timed out: sleep not abort-aware")), 1000),
+		),
+	]);
+	await assert.rejects(raced, /too slow/);
 });
 
 test("fetchWithRetry does not wait past the delay cap", async () => {
@@ -176,6 +261,7 @@ test("deepseek_fetch reports empty pages and network failures as tool errors", a
 		assert.match(empty.content[0]?.text ?? "", /no usable page content/);
 	} finally {
 		restoreFetch();
+		restoreEnv();
 	}
 	restoreFetch = stubFetch(async () => {
 		throw new TypeError("network down");

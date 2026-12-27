@@ -11,9 +11,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `npm test`: 23 offline tests (`node:test` + a stubbed `fetch`) covering the
   server-tool injection rules, URL validation, retry behaviour, error mapping,
   and the OCR input guards. Wired into `npm run check` and CI.
-- `deepseek_fetch` retries transient failures (408/429/5xx, up to 3 attempts with
-  backoff, honouring `retry-after`, capped at 5 s) — the failures DeepSeek's docs
-  say to retry, and which are not billed.
+- `deepseek_fetch` retries transient failures (408, 429, 500, 502, 503, 504; up to
+  3 attempts with backoff, honouring `retry-after`, capped at 5 s, stopping on
+  cancellation) — the failures DeepSeek's docs say to retry, and which are not
+  billed.
 - Tool errors now carry a one-line next step for the model ("safe to retry" vs
   "do not retry"), per status.
 - `deepseek_ocr`: the header reports how many pages were truncated
