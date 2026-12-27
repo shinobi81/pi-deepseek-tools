@@ -20,30 +20,11 @@
  * it). DEEPSEEK_SERVER_WEB_DEBUG=1 logs one line to stderr per injection.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-
-type AnyRecord = Record<string, unknown>;
-
-const SERVER_TOOL_TYPES = ["deepseek_web_search", "deepseek_read_url"] as const;
+import { type AnyRecord, shouldInject, withServerTools } from "./lib/server-tools";
 
 function debugEnabled(): boolean {
 	const raw = (process.env.DEEPSEEK_SERVER_WEB_DEBUG ?? "").trim().toLowerCase();
 	return raw === "1" || raw === "true" || raw === "on" || raw === "yes";
-}
-
-function isDeepSeekBaseUrl(baseUrl: string | undefined): boolean {
-	if (!baseUrl) return false;
-	try {
-		return /(^|\.)deepseek\.com$/i.test(new URL(baseUrl).hostname);
-	} catch {
-		return false;
-	}
-}
-
-function shouldInject(provider: string | undefined, modelId: string | undefined, baseUrl: string | undefined): boolean {
-	if (provider !== "deepseek" && !isDeepSeekBaseUrl(baseUrl)) return false;
-	// The docs target deepseek-flash; skip *-pro models.
-	if (modelId && /pro/i.test(modelId)) return false;
-	return true;
 }
 
 export default function deepseekServerWeb(pi: ExtensionAPI) {
@@ -54,28 +35,15 @@ export default function deepseekServerWeb(pi: ExtensionAPI) {
 		const payload = event.payload as AnyRecord | undefined;
 		if (!payload || typeof payload !== "object" || Array.isArray(payload)) return;
 
-		// Respect an explicit "no tools" request.
-		if (payload.tool_choice === "none") return;
-
-		const existing = Array.isArray(payload.tools) ? (payload.tools as AnyRecord[]) : [];
-		const isMessagesApi = model?.api === "anthropic-messages";
-
-		const tools = [...existing];
-		const added: string[] = [];
-		for (const type of SERVER_TOOL_TYPES) {
-			const already = tools.some((t) => t && typeof t === "object" && (t as AnyRecord).type === type);
-			if (already) continue;
-			// Messages API (Anthropic-compatible) wants a `name` next to `type`.
-			tools.push(isMessagesApi ? { type, name: type } : { type });
-			added.push(type);
-		}
+		const result = withServerTools(payload, { messagesApi: model?.api === "anthropic-messages" });
+		if (result.added.length === 0) return;
 
 		if (debugEnabled()) {
 			console.error(
-				`[deepseek-server-web] model=${model?.provider}/${model?.id} api=${model?.api ?? "?"} injected=${JSON.stringify(added)}`,
+				`[deepseek-server-web] model=${model?.provider}/${model?.id} api=${model?.api ?? "?"} injected=${JSON.stringify(result.added)}`,
 			);
 		}
 
-		return { ...payload, tools };
+		return result.payload;
 	});
 }

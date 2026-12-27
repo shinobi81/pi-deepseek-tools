@@ -29,29 +29,15 @@ import { basename, dirname, extname, resolve } from "node:path";
 import { StringEnum } from "@earendil-works/pi-ai";
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { formatApiError, resolveApiKey } from "./lib/api-errors";
+import { countTruncatedPages, formatPages, ocrInputError, type OcrPage } from "./lib/ocr";
 
 const API_URL = "https://api.deepseek.com/v1/tools/ocr";
-const MAX_BYTES = 100 * 1024 * 1024; // 100 MiB (documented limit)
 const MAX_TIMEOUT_MS = 200_000; // API caps at 180 s; leave a little headroom
 const DEFAULT_MAX_CHARS = 30_000;
 
-const ALLOWED_EXTENSIONS = new Set([
-	".pdf",
-	".doc",
-	".docx",
-	".ppt",
-	".pptx",
-	".png",
-	".jpg",
-	".jpeg",
-	".webp",
-	".gif",
-	".bmp",
-	".tif",
-	".tiff",
-]);
-
 type OcrDetails = {
+	id?: string;
 	path: string;
 	purpose: string;
 	pageCount?: number;
@@ -65,8 +51,6 @@ type OcrDetails = {
 
 type OcrPurpose = "text_recognition" | "rich_layout_recognition";
 
-type OcrPage = { index: number; text?: string; finish_reason?: string };
-
 type OcrResponse = {
 	id?: string;
 	purpose?: string;
@@ -75,30 +59,6 @@ type OcrResponse = {
 	usage?: unknown;
 	error?: { message?: string; type?: string };
 };
-
-type KeyContext = {
-	modelRegistry?: { getApiKeyForProvider?: (provider: string) => Promise<string | undefined> };
-};
-
-async function resolveApiKey(ctx: KeyContext | undefined): Promise<string> {
-	const envKey = process.env.DEEPSEEK_API_KEY?.trim();
-	if (envKey) return envKey;
-	const stored = (await ctx?.modelRegistry?.getApiKeyForProvider?.("deepseek"))?.trim();
-	if (stored) return stored;
-	throw new Error(
-		"DEEPSEEK_API_KEY is not set and no DeepSeek credential is configured in Pi (needed for deepseek_ocr)",
-	);
-}
-
-function formatPages(pages: OcrPage[]): string {
-	return pages
-		.map((page) => {
-			const number = (page.index ?? 0) + 1;
-			const truncated = page.finish_reason === "length" ? " — output truncated (finish_reason=length)" : "";
-			return `<!-- page ${number}${truncated} -->\n${page.text ?? ""}`;
-		})
-		.join("\n\n");
-}
 
 const deepseekOcrTool = defineTool({
 	name: "deepseek_ocr",
@@ -161,16 +121,8 @@ const deepseekOcrTool = defineTool({
 			throw new Error(`deepseek_ocr: not a regular file: ${absolutePath}`);
 		}
 		const extension = extname(absolutePath).toLowerCase();
-		if (!ALLOWED_EXTENSIONS.has(extension)) {
-			throw new Error(
-				`deepseek_ocr: unsupported file type "${extension || "(none)"}" — supported: ${[...ALLOWED_EXTENSIONS].join(", ")}`,
-			);
-		}
-		if (info.size > MAX_BYTES) {
-			throw new Error(
-				`deepseek_ocr: file is ${(info.size / 1048576).toFixed(1)} MiB — the API limit is 100 MiB. Split it into smaller files first.`,
-			);
-		}
+		const inputError = ocrInputError({ path: absolutePath, extension, size: info.size });
+		if (inputError) throw new Error(inputError);
 
 		// Validate the caller's output path before uploading: the recognition is billed
 		// and takes seconds to minutes, so a request that cannot be saved must not start.
@@ -182,7 +134,7 @@ const deepseekOcrTool = defineTool({
 			}
 		}
 
-		const apiKey = await resolveApiKey(ctx);
+		const apiKey = await resolveApiKey(ctx, "deepseek_ocr");
 
 		onUpdate?.({
 			content: [
@@ -232,12 +184,16 @@ const deepseekOcrTool = defineTool({
 		}
 
 		if (data?.error || !res.ok) {
-			const retryAfter = res.headers.get("retry-after");
-			const base = data?.error?.message ?? (raw.slice(0, 300) || "unknown error");
-			const message = `${base}${retryAfter ? ` (retry-after: ${retryAfter})` : ""}`;
+			const message = formatApiError({
+				tool: "deepseek_ocr",
+				status: res.status,
+				raw,
+				data,
+				retryAfter: res.headers.get("retry-after"),
+			});
 			return {
 				isError: true,
-				content: [{ type: "text", text: `deepseek_ocr failed (HTTP ${res.status}): ${message}` }],
+				content: [{ type: "text", text: message }],
 				details: { path: absolutePath, purpose, status: res.status, error: message },
 			};
 		}
@@ -253,6 +209,7 @@ const deepseekOcrTool = defineTool({
 
 		const pageCount = data?.page_count ?? pages.length;
 		const text = formatPages(pages);
+		const truncatedPages = countTruncatedPages(pages);
 
 		let outputPath: string | undefined = requestedOutput;
 		if (!outputPath && maxChars > 0 && text.length > maxChars) {
@@ -272,7 +229,10 @@ const deepseekOcrTool = defineTool({
 		const truncated = maxChars > 0 && text.length > maxChars;
 		const inline = truncated ? text.slice(0, maxChars) : text;
 
-		const headerParts = [`OCR (${purpose}): ${pageCount} page(s), ${text.length} chars`];
+		const summary = `OCR (${purpose}): ${pageCount} page(s), ${text.length} chars`;
+		const headerParts = [
+			truncatedPages > 0 ? `${summary} — ${truncatedPages} of ${pageCount} page(s) truncated` : summary,
+		];
 		if (outputPath && !writeError) headerParts.push(`full text saved to ${outputPath}`);
 		if (writeError) headerParts.push(`could not save full text to ${outputPath}: ${writeError}`);
 		const header = `[${headerParts.join(" — ")}]\n\n`;
@@ -283,6 +243,7 @@ const deepseekOcrTool = defineTool({
 		return {
 			content: [{ type: "text", text: `${header}${inline}${footer}` }],
 			details: {
+				id: data?.id,
 				path: absolutePath,
 				purpose,
 				pageCount,
