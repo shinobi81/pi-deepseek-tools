@@ -6,6 +6,28 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `npm test`: 23 offline tests (`node:test` + a stubbed `fetch`) covering the
+  server-tool injection rules, URL validation, retry behaviour, error mapping,
+  and the OCR input guards. Wired into `npm run check` and CI.
+- `deepseek_fetch` retries transient failures (408/429/5xx, up to 3 attempts with
+  backoff, honouring `retry-after`, capped at 5 s) — the failures DeepSeek's docs
+  say to retry, and which are not billed.
+- Tool errors now carry a one-line next step for the model ("safe to retry" vs
+  "do not retry"), per status.
+- `deepseek_ocr`: the header reports how many pages were truncated
+  (`finish_reason=length`), and `details.id` keeps the recognition ID.
+
+### Changed
+
+- Shared helpers moved to `extensions/lib/` (credential resolution, URL
+  validation, retry loop, error formatting, OCR validation/formatting), removing
+  the duplicated code between `deepseek_fetch` and `deepseek_ocr`.
+- `deepseek-server-web` skips `pro` models by token (`deepseek-v4-pro`,
+  `deepseek-pro`) instead of any id containing "pro" — `deepseek-flash-preview`
+  and `deepseek-coder-prod` now get the tools.
+
 ## [0.4.2] - 2026-12-27
 
 Packaging, tooling and documentation, plus two small input-handling fixes in `deepseek-ocr`.
